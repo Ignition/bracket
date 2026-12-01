@@ -1,0 +1,20 @@
+[workspace]
+members = ["crates/core", "crates/wasm"]
+resolver = "2"
+
+[workspace.package]
+edition = "2021"
+license = "GPL-3.0-only"
+repository = "https://github.com/Ignition/bracket"
+
+# Curve arithmetic is unusably slow unoptimised: the exhaustive comparison test
+# does not finish in minutes. Optimising only dependencies keeps our own crates
+# debuggable while making the suite run in seconds.
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"

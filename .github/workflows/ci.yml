@@ -1,0 +1,101 @@
+name: ci
+
+# Every branch, so a check never waits on a pull request being opened. A
+# push is the only trigger, which also means one run per push rather than
+# two for a branch that has a pull request against it.
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  # Superseding a run is right while iterating, and wrong on main, where the
+  # cancelled run is the one holding a half-finished deployment.
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+# Every third-party action is named by commit rather than by tag. A tag and a
+# branch are both mutable, so `@v2` or `@stable` means running whatever that
+# name points at when the job starts, chosen by somebody else's account. What
+# that would cost here is not a stolen secret, because this workflow holds
+# none: it is that anything running before the upload can edit dist, and a
+# page published from an edited dist can read the passphrase a visitor types.
+# The version each commit corresponds to is in the comment beside it, and
+# moving one means reading what changed.
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Reads rust-toolchain.toml, so the version, the components and the
+      # wasm target come from the repository rather than from here, and a
+      # local run uses the same ones. Caching is built in, which is why this
+      # replaces a separate toolchain action and a separate cache action.
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+
+      # Fetches the upstream release binary and checks it against a recorded
+      # hash. Pinned to a wasm-pack version rather than tracking the latest,
+      # because the release profile turns wasm-opt off: the version paired
+      # with this one corrupts wasm-bindgen's externref table and the module
+      # throws on load. Only the node smoke test can clear a new pairing.
+      - uses: taiki-e/install-action@43dc658ea8a4fa76c68a84c0acd17c34169b6e2a # v2.90.12
+        with:
+          tool: wasm-pack@0.13.0
+
+      # The .mjs checks need a newer node than the runner's default.
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      # The optimiser and the minifier, at the versions the lockfile records.
+      # Not the machine's: a stale binaryen corrupts wasm-bindgen's externref
+      # table and the module throws on load, which no Rust test would notice.
+      - run: npm ci
+
+      # build.py declares its interpreter inline and has no dependencies, so
+      # there is no lock file to key a cache on.
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: false
+
+      # Builds the browser module, runs every check, then stages exactly the
+      # files a browser asks for into dist, optimised and minified.
+      - run: uv run build.py deploy --stage dist
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: github.ref == 'refs/heads/main'
+        with:
+          path: dist
+
+  # Its own job, so the minute and a bit it takes runs alongside the checks
+  # rather than after them. It needs neither wasm-pack nor node: each suite
+  # edits one source file, runs the test suite, and restores the file from
+  # git, which is also why it insists on a clean tree.
+  sabotage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@a188e68d0fd2bd36ad51dccb2b07ba6e75105f30 # v2.0.1
+      - uses: astral-sh/setup-uv@2a39bcff78b189a5800d31cfcf0205c7a3e8381e # v10.4.1
+        with:
+          enable-cache: false
+      - run: uv run build.py mutate
+
+  publish:
+    needs: [check, sabotage]
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Declared here as well as in a header, because a static host may not let
+     anyone set headers. Browsers keep a fragment out of a Referer in any
+     case; this covers the rest of the URL. -->
+<meta name="referrer" content="no-referrer">
+<!-- No third party anything. Local storage is readable by any script on this
+     origin, so one injected script would walk off with the whole record. -->
+<meta http-equiv="Content-Security-Policy"
+      content="default-src 'none';
+               script-src 'self' 'wasm-unsafe-eval';
+               style-src 'self';
+               connect-src 'self';
+               img-src 'self';
+               font-src 'none';
+               base-uri 'none';
+               form-action 'none'">
+<meta name="description"
+      content="Ask a friend whether they would put your salary higher or lower than
+               you would. Neither of you sees a figure: the comparison runs in your
+               browser and tells you only whether their range sits above, below or
+               across yours, never by how much.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Bracket">
+<meta property="og:description"
+      content="Find out whether a friend would put your salary higher than you would.
+               Neither of you names a figure.">
+<meta name="twitter:card" content="summary">
+<title>Bracket</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="alternate icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64">
+<link rel="stylesheet" href="style.css">
+<!-- app.js imports this the moment it runs, so without the hint the browser
+     does not learn of it until app.js has been fetched and parsed. One hop
+     off the path to a working page.
+
+     The WebAssembly binary behind it is deliberately NOT preloaded: a
+     `preload as=fetch` has to match the mode of the fetch the glue makes, and
+     a mismatch downloads it twice. It is not needed until somebody unlocks,
+     which is several seconds of typing away, so the hop is not worth the
+     risk of paying for it twice. -->
+<link rel="modulepreload" href="pkg/bracket_wasm.js">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<noscript>
+  <p class="card">Bracket runs entirely in your browser, so it needs
+    JavaScript. Nothing is sent anywhere either way.</p>
+</noscript>
+
+<div class="shell">
+
+  <header>
+    <!-- A pair of brackets is a range; the mark between them is the distance
+         this never tells you. -->
+    <p class="mark" aria-hidden="true">
+      <span class="jaw">[</span><span class="gap">?</span><span class="jaw">]</span>
+    </p>
+    <h1>Bracket</h1>
+    <p class="tagline">Find out whether a friend would put your salary higher
+      than you would. Neither of you names a figure.</p>
+    <button type="button" id="lock-now" class="quiet small" hidden>Lock</button>
+  </header>
+
+  <main id="main">
+
+    <!-- 1. The passphrase. Nothing is readable before this. -->
+    <!-- Visible before any script runs, and sized as a first visit will leave
+         it, so the first paint is the real form. A placeholder here meant the
+         explainer beside it moved once the form arrived. -->
+    <section id="panel-lock">
+      <div class="card">
+        <h2 id="lock-heading">Choose a passphrase</h2>
+        <p class="meta" id="lock-blurb">Everything this browser keeps is encrypted with it.</p>
+        <!-- A real form, so a password manager will offer to save or
+             generate the passphrase, and so Enter submits without a key
+             handler. Nothing is ever sent: the policy forbids form-action and
+             the handler prevents the default. The autocomplete on the first
+             field is set by the script, which is what knows whether this is a
+             passphrase being chosen or one being recalled. -->
+        <form id="lock-form">
+          <p class="field">
+            <label for="passphrase">Passphrase</label>
+            <input type="password" id="passphrase" autocomplete="new-password">
+          </p>
+          <p class="field" id="confirm-field">
+            <label for="passphrase-again">Again</label>
+            <input type="password" id="passphrase-again" autocomplete="new-password">
+          </p>
+          <p class="actions">
+            <button type="submit" id="unlock">Create</button>
+          </p>
+        </form>
+        <p class="error" id="lock-error" hidden></p>
+        <p class="meta" id="lock-note">There is no recovery. Lose it and the record is gone.</p>
+      </div>
+    </section>
+
+    <!-- 2. Everything on the go, asked and answered. -->
+    <section id="panel-home" hidden>
+      <h2 class="visually-hidden">Questions you have asked</h2>
+      <p class="actions lead">
+        <button type="button" id="start-round">Ask your friends</button>
+      </p>
+      <div id="starter" hidden></div>
+      <div id="activity"></div>
+      <details id="data-panel">
+        <summary>Stored data</summary>
+        <div class="card quiet-card">
+          <div id="data-summary"></div>
+          <textarea id="data-dump" rows="8" spellcheck="false" readonly></textarea>
+          <p class="actions">
+            <button type="button" class="quiet small" id="data-copy">Copy</button>
+            <button type="button" class="danger small" id="data-clear">Erase everything</button>
+          </p>
+          <p class="meta">This erases your copy. It cannot reach a copy a friend
+            kept, or unsay what you have already read.</p>
+        </div>
+      </details>
+    </section>
+
+    <!-- 3. Someone asked you. -->
+    <section id="panel-answer" hidden>
+      <div class="card">
+        <h2 id="answer-heading">A question for you</h2>
+        <p class="meta" id="answer-sub"></p>
+        <div class="picker" id="picker-theirs"></div>
+        <p class="actions"><button type="button" id="send-answer">Answer</button></p>
+        <div id="answer-out"></div>
+      </div>
+    </section>
+
+    <!-- 4. Something went wrong. -->
+    <section id="panel-error" hidden>
+      <div class="card">
+        <h2>That link didn't work</h2>
+        <p id="error-text"></p>
+        <p class="actions"><button type="button" id="error-home">Back</button></p>
+        <details>
+          <summary>Paste it instead</summary>
+          <label for="paste-box" class="visually-hidden">Link</label>
+          <textarea id="paste-box" rows="3" spellcheck="false"></textarea>
+          <p class="actions"><button type="button" class="quiet small" id="paste-go">Open</button></p>
+        </details>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Beside the content on a wide screen, beneath it on a narrow one. -->
+  <aside class="rail" aria-labelledby="how-heading">
+    <div class="card explainer">
+      <h2 id="how-heading">How it works</h2>
+      <ol class="steps">
+        <li>You pick the salary range you think you should be on.</li>
+        <li>Each friend picks a range for you, without seeing yours.</li>
+        <li>You see whether theirs sits above, below or across yours, never by
+          how much.</li>
+      </ol>
+
+      <dl class="who">
+        <dt>Private</dt>
+        <dd>Nothing leaves this browser, and what it stores is encrypted.</dd>
+        <dt>Honest</dt>
+        <dd>Neither of you can rig the comparison to read the other's figure.</dd>
+        <dt>Unverified</dt>
+        <dd>Anyone with the link can answer under any name, so treat a name as
+          a label.</dd>
+      </dl>
+    </div>
+  </aside>
+
+  <!-- A visitor is handed a compiled module, so the terms it comes under and
+       the source it was built from travel with it rather than only existing
+       in the repository. -->
+  <footer class="credit">
+    <p>
+      <a href="https://github.com/Ignition/bracket">Source</a>
+      <span aria-hidden="true">&middot;</span>
+      <span>Gareth Lloyd</span>
+      <span aria-hidden="true">&middot;</span>
+      <a href="https://www.gnu.org/licenses/gpl-3.0.html">GPL&#8209;3.0</a>
+    </p>
+  </footer>
+
+</div>
+
+<dialog id="outcome" aria-labelledby="outcome-title">
+  <h2 id="outcome-title">Answer filed</h2>
+  <div id="outcome-body"></div>
+  <!-- A plain button rather than method="dialog": the policy forbids
+       form-action, and a dialog-method form is close enough to a submission
+       that it is not worth depending on how a browser reads that. -->
+  <p class="actions">
+    <button type="button" id="outcome-done">Done</button>
+  </p>
+</dialog>
+
+<template id="tpl-picker">
+  <fieldset>
+    <legend class="picker-legend"></legend>
+
+    <!-- One rail, two handles, the chosen span drawn between them. The inputs
+         are stacked over the rail and contribute only their thumbs, so the
+         range reads as a single interval rather than two sliders that happen
+         to be near each other. -->
+    <div class="interval">
+      <span class="interval-rail" aria-hidden="true"></span>
+      <!-- The handles are the mark itself: the same two glyphs, in the same
+           face and weight. Borders were an imitation of a bracket; this is
+           one. They are decoration over the inputs, which keep the dragging
+           and the keyboard. -->
+      <span class="jaw jaw-lo" aria-hidden="true">[</span>
+      <span class="jaw jaw-hi" aria-hidden="true">]</span>
+      <label class="band-label visually-hidden">Bottom of your range</label>
+      <input type="range" class="band-lo" min="1" step="1">
+      <label class="band-label visually-hidden">Top of your range</label>
+      <input type="range" class="band-hi" min="1" step="1">
+    </div>
+
+    <!-- The steps are fine, so dragging alone cannot land on one. These also
+         rescue a handle that has been dragged on top of the other, which on a
+         two-thumb slider is otherwise stuck. -->
+    <div class="band-ends">
+      <p class="band-end">
+        <button type="button" class="nudge quiet small" data-end="lo" data-by="-1">&minus;</button>
+        <output class="band-lo-out"></output>
+        <button type="button" class="nudge quiet small" data-end="lo" data-by="1">+</button>
+      </p>
+      <span class="band-join" aria-hidden="true">to</span>
+      <p class="band-end">
+        <button type="button" class="nudge quiet small" data-end="hi" data-by="-1">&minus;</button>
+        <output class="band-hi-out"></output>
+        <button type="button" class="nudge quiet small" data-end="hi" data-by="1">+</button>
+      </p>
+    </div>
+
+  </fieldset>
+</template>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

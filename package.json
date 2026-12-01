@@ -1,0 +1,10 @@
+{
+  "name": "bracket-build",
+  "private": true,
+  "description": "Build tools for Bracket. Not shipped, and not a dependency of the page: the page imports nothing.",
+  "license": "GPL-3.0-only",
+  "devDependencies": {
+    "binaryen": "132.0.0",
+    "terser": "5.51.4"
+  }
+}

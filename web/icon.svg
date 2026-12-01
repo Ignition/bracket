@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img"
+     aria-label="Bracket">
+  <!-- The mark drawn as paths rather than type: a favicon is rendered in
+       contexts with no guarantee about fonts, and the shape is the point.
+
+       A pair of brackets is a range. The question mark between them is the
+       distance this never discloses. -->
+  <title>Bracket</title>
+  <rect width="64" height="64" rx="12" fill="#151a20"/>
+
+  <g fill="none" stroke="#9aa7b4" stroke-width="5"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M18 13 H10 V51 H18"/>
+    <path d="M46 13 H54 V51 H46"/>
+  </g>
+
+  <g fill="none" stroke="#4fd1c5" stroke-width="6"
+     stroke-linecap="round" stroke-linejoin="round">
+    <path d="M23 25 A10 10 0 1 1 32 36 L32 39"/>
+  </g>
+  <circle cx="32" cy="48" r="3.6" fill="#4fd1c5"/>
+</svg>

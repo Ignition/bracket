@@ -1,0 +1,27 @@
+[package]
+name = "bracket-core"
+version = "0.1.0"
+description = "Compares two pay ranges and reveals their ordinal relation, never a figure."
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+base64 = { version = "0.22", default-features = false, features = ["alloc"] }
+# Without the precomputed basepoint table, which is most of what the
+# compiled module carries as data: it takes the download from 84 KB to 55 KB
+# compressed and costs about three milliseconds on building or answering an
+# invite, which on any connection is the better side of the trade. `zeroize`
+# is kept deliberately, because wiping a secret on drop is not a thing to
+# trade for bytes.
+curve25519-dalek = { version = "4", default-features = false, features = [
+    "alloc",
+    "zeroize",
+    "digest",
+    "rand_core",
+] }
+rand_core = { version = "0.6", features = ["getrandom"] }
+sha2 = { version = "0.10", default-features = false }
+
+[dev-dependencies]
+rand = "0.8"

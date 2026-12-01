@@ -1,0 +1,23 @@
+# Rust build output. Anchored, so a source directory named `target` further
+# down would still be tracked.
+/target/
+
+# The browser module, built from crates/wasm by build.py. Anchored for the
+# same reason: `pkg/` on its own matches any directory of that name.
+/web/pkg/
+
+# Any WebAssembly that escapes the output directory above. There is no wasm
+# source in this repository, so anything matching here is a build artefact.
+*.wasm
+
+# Where `build.py deploy --stage` puts the files to upload. Every one of them
+# is a copy of something already in web/.
+/dist/
+
+/node_modules/
+
+__pycache__/
+
+# Claude Code's worktrees live inside the repository. Settings under .claude
+# are deliberately left trackable.
+/.claude/worktrees/

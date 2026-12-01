@@ -1,0 +1,829 @@
+/* Bracket
+ *
+ * Direction: an engineering tolerance drawing. The product measures one range
+ * against another and deliberately withholds the distance, so the page is
+ * dressed as the instrument that does it. Drafting ground, annotation labels
+ * in a callout gutter, figures in tabular mono, and every diagram carrying a
+ * dimension line whose measurement is a question mark.
+ *
+ * System faces only. The Content-Security-Policy forbids third-party requests,
+ * and a font fetch would tell someone else this page was opened, which is the
+ * one thing the fragment transport exists to avoid. The type works through
+ * role, case and tracking rather than through a licence.
+ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Drafting ground, cool rather than cream. */
+  --paper: light-dark(#eceff3, #14171b);
+  --sheet: light-dark(#ffffff, #1c2026);
+  --ink: light-dark(#151a20, #e4e8ed);
+  --ink-soft: light-dark(#5b6672, #99a3af);
+  --rule: light-dark(#ccd4dd, #2c333b);
+  --rule-firm: light-dark(#9aa7b4, #414b56);
+
+  /* Annotation inks, taken from drafting pens rather than traffic lights. The
+     middle one is the quietest on purpose: agreement is the unremarkable
+     answer and should not shout louder than the two that mean something. */
+  --over: light-dark(#0f6f68, #4fd1c5);
+  --over-wash: light-dark(#dceeed, #0d2b29);
+  --level: light-dark(#4a5768, #8fa0b3);
+  --level-wash: light-dark(#e3e8ee, #1e252d);
+  --under: light-dark(#9a5a08, #e0a243);
+  --under-wash: light-dark(#f6ecdc, #2a2113);
+
+  --flag: light-dark(#a3261f, #f3918a);
+
+  /* One spacing scale, 4px based. Nothing off it. */
+  --s1: 0.25rem;
+  --s2: 0.5rem;
+  --s3: 0.75rem;
+  --s4: 1rem;
+  --s5: 1.5rem;
+  --s6: 2rem;
+  --s7: 3rem;
+
+  --gutter: 5rem;      /* the annotation callout column */
+  --measure: 36rem;    /* the content column; prose stops being readable past this */
+  --rail: 17rem;       /* the explainer beside it */
+  --radius: 4px;
+
+  --face-text: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --face-data: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  padding: var(--s6) var(--s4) var(--s7);
+  font-family: var(--face-text);
+  font-size: max(1rem, 1em);   /* follow the OS text-scale preference */
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--paper);
+}
+
+/* --- Type roles ---------------------------------------------------------- */
+/* Annotation: the small uppercase mono that labels a drawing. Every field
+   label, status and column heading uses it, so labels read as one voice. */
+
+label,
+legend,
+dl.who dt,
+.chip,
+summary,
+.diagram text {
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* Figures: anything a reader might compare against another figure. */
+output,
+.tally strong {
+  font-family: var(--face-data);
+  font-variant-numeric: tabular-nums;
+}
+
+h2 {
+  margin: 0 0 var(--s3);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+h3 {
+  margin: 0;
+  font-family: var(--face-data);
+  font-size: 1.0625rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+p { margin: 0 0 var(--s3); text-wrap: pretty; }
+p:last-child { margin-block-end: 0; }
+
+.meta { margin: 0; color: var(--ink-soft); font-size: 0.8125rem; }
+.error { margin: var(--s2) 0 0; color: var(--flag); font-size: 0.875rem; }
+
+code { font-family: var(--face-data); font-size: 0.9em; }
+
+/* --- Shell ---------------------------------------------------------------- */
+
+.shell {
+  display: grid;
+  grid-template-columns: minmax(0, var(--measure)) var(--rail);
+  justify-content: center;
+  align-items: start;
+  gap: 0 var(--s6);
+  margin-inline: auto;
+  max-inline-size: calc(var(--measure) + var(--rail) + var(--s6));
+}
+
+.shell > header { grid-column: 1 / -1; }
+.shell > main { grid-column: 1; min-inline-size: 0; }
+
+.rail {
+  grid-column: 2;
+  position: sticky;
+  inset-block-start: var(--s6);
+}
+
+/* Across the full width: the credit belongs to the page, not to the content
+   column or the rail. */
+.shell > footer {
+  grid-column: 1 / -1;
+  margin-block-start: var(--s7);
+  padding-block-start: var(--s4);
+  border-block-start: 1px solid var(--rule);
+}
+
+/* Set as an annotation rather than as prose: it is a margin note about the
+   page, in the same ink as the other measurements. */
+.credit p {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2);
+  justify-content: center;
+  margin: 0;
+  font-family: var(--face-data);
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+/* One column once the rail would squeeze the content: the explainer drops
+   below rather than getting narrower than its own text. */
+@media (max-width: 58rem) {
+  .shell { grid-template-columns: minmax(0, var(--measure)); }
+  .shell > main,
+  .rail { grid-column: 1; }
+  .rail { position: static; margin-block-start: var(--s5); }
+}
+
+/* --- Masthead ------------------------------------------------------------ */
+/* Centred, over a left-aligned body. The mark is the product: a pair of
+   brackets is a range, and the question mark between them is the distance the
+   protocol never discloses. */
+
+header {
+  margin-block-end: var(--s6);
+  padding-block-end: var(--s5);
+  border-block-end: 1px solid var(--rule-firm);
+  text-align: center;
+}
+
+.mark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375em;
+  font-family: var(--face-data);
+  font-size: 1.75rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.mark .jaw { color: var(--rule-firm); }
+.mark .gap { color: var(--over); }
+
+h1 {
+  margin: var(--s3) 0 0;
+  font-family: var(--face-data);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;      /* balance the trailing letter-space */
+  text-transform: uppercase;
+}
+
+.tagline {
+  margin: var(--s2) auto 0;
+  max-inline-size: 26rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+
+#lock-now { margin-block-start: var(--s4); }
+
+main > section { margin-block-end: var(--s6); }
+
+.skip { position: absolute; inset-inline-start: -100vw; }
+.skip:focus { position: static; display: inline-block; margin-block-end: var(--s4); }
+
+.visually-hidden {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.explainer { background: transparent; }
+.explainer h2 { margin-block-end: var(--s3); }
+
+.steps {
+  margin: 0 0 var(--s4);
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 1.375rem 1fr;
+  gap: var(--s2);
+  margin-block-end: var(--s2);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.steps li::before {
+  counter-increment: step;
+  content: counter(step);
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+  padding-block-start: 0.1875rem;
+}
+
+.explainer dl.who {
+  grid-template-columns: 1fr;
+  gap: 0;
+  margin: 0;
+  padding-block-start: var(--s3);
+  border-block-start: 1px solid var(--rule);
+}
+
+.explainer dl.who dt { text-align: start; padding-block-start: var(--s3); }
+.explainer dl.who dt:first-child { padding-block-start: 0; }
+.explainer dl.who dd { font-size: 0.8125rem; color: var(--ink-soft); line-height: 1.45; }
+
+/* The primary action leads the page, so it gets room above the list. */
+.actions.lead { margin-block: 0 var(--s5); }
+
+.quiet-card { background: transparent; }
+
+/* --- Controls ------------------------------------------------------------ */
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  /* Wide enough that a destructive button is not a thumb's width from a
+     harmless one. */
+  gap: var(--s3);
+  margin-block-start: var(--s4);
+}
+
+button {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--sheet);
+  font-family: var(--face-data);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+button.quiet {
+  background: transparent;
+  border-color: var(--rule-firm);
+  color: var(--ink-soft);
+}
+
+button.danger {
+  background: transparent;
+  border-color: var(--flag);
+  color: var(--flag);
+}
+
+button.small {
+  padding: 0.5rem 0.75rem;
+  font-size: 0.6875rem;
+  /* A slider is given a 2rem hit area; a button should not be smaller than
+     the control it sits beside, least of all a destructive one. */
+  min-block-size: 2rem;
+}
+
+button:hover { filter: brightness(1.15); }
+button.quiet:hover { border-color: var(--ink); color: var(--ink); filter: none; }
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--over);
+  outline-offset: 2px;
+}
+
+.field { margin-block-start: var(--s4); }
+
+/* A wide field and a narrow one, label above control, lined up across both. */
+.field-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: var(--s1) var(--s3);
+  margin-block-start: var(--s4);
+}
+
+.field-row input[type="text"] { margin: 0; max-inline-size: none; }
+
+/* Side by side only while both fit; the name label is long. */
+@media (max-width: 26rem) {
+  .field-row { grid-template-columns: 1fr; }
+}
+
+/* The picker sits directly after a line of prose, which has no bottom margin,
+   so the air has to come from here. */
+.picker { margin-block-start: var(--s4); }
+
+/* A name and the button that consumes it, on one line. */
+.field.inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+}
+
+.field.inline input[type="text"] {
+  flex: 1 1 9rem;
+  margin: 0;
+  max-inline-size: none;
+}
+
+input[type="text"],
+input[type="password"] {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 18rem;
+  margin-block-start: var(--s1);
+  padding: 0.5rem 0.625rem;
+  border: 1px solid var(--rule-firm);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font-family: var(--face-text);
+  font-size: 1rem;
+}
+
+textarea {
+  inline-size: 100%;
+  margin-block-start: var(--s2);
+  padding: var(--s2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink-soft);
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.hint {
+  display: block;
+  margin-block-start: var(--s1);
+  color: var(--ink-soft);
+  font-family: var(--face-text);
+  font-size: 0.75rem;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hint.invalid { color: var(--flag); }
+
+details { margin-block-start: var(--s3); }
+summary { cursor: pointer; }
+summary:hover { color: var(--ink); }
+details[open] > summary { margin-block-end: var(--s2); }
+details p { color: var(--ink-soft); font-size: 0.875rem; }
+
+/* --- Sheets --------------------------------------------------------------- */
+
+.card {
+  margin-block-end: var(--s4);
+  padding: var(--s5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--sheet);
+}
+
+/* A closed round recedes by sitting on the page colour rather than by
+   fading. Opacity composites the text with the background too, and took it
+   below the contrast a reader needs. */
+.card.closed { background: var(--paper); }
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s2) var(--s4);
+  padding-block-end: var(--s3);
+  margin-block-end: var(--s3);
+  border-block-end: 1px solid var(--rule);
+}
+
+.chip { white-space: nowrap; }
+
+/* The callout gutter: labels hang left of the content the way annotations
+   hang off a drawing. */
+dl.who {
+  display: grid;
+  grid-template-columns: var(--gutter) 1fr;
+  gap: var(--s1) var(--s3);
+  margin: 0 0 var(--s4);
+  font-size: 0.875rem;
+}
+
+dl.who dt { padding-block-start: 0.1875rem; text-align: end; align-self: start; }
+dl.who dd { margin: 0; }
+dl.who dd .meta { display: block; font-size: 0.75rem; }
+
+@media (max-width: 30rem) {
+  dl.who { grid-template-columns: 1fr; }
+  dl.who dt { text-align: start; padding-block-start: var(--s2); }
+}
+
+/* --- Verdict -------------------------------------------------------------- */
+
+.verdict {
+  margin: 0 0 var(--s3);
+  padding: var(--s3) 0 var(--s3) var(--s4);
+  border-inline-start: 2px solid var(--tone, var(--rule-firm));
+  font-size: 1.0625rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: -0.01em;
+}
+
+.verdict .sub {
+  display: block;
+  margin-block-start: var(--s1);
+  color: var(--ink-soft);
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.tone-higher { --tone: var(--over);  --wash: var(--over-wash); }
+.tone-agree  { --tone: var(--level); --wash: var(--level-wash); }
+.tone-lower  { --tone: var(--under); --wash: var(--under-wash); }
+
+.bar {
+  display: flex;
+  block-size: 3px;
+  margin-block: var(--s3) var(--s2);
+  background: var(--rule);
+}
+
+.bar span { display: block; }
+.bar .seg-higher { background: var(--over); }
+.bar .seg-agree { background: var(--level); }
+.bar .seg-lower { background: var(--under); }
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s4);
+  margin: 0;
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.tally .count-higher { color: var(--over); }
+.tally .count-agree { color: var(--level); }
+.tally .count-lower { color: var(--under); }
+
+/* --- The roll of answers --------------------------------------------------- */
+
+table.outcome {
+  inline-size: 100%;
+  margin-block-start: var(--s4);
+  border-collapse: collapse;
+}
+
+table.outcome td {
+  padding: var(--s3) var(--s3) var(--s3) 0;
+  border-block-start: 1px solid var(--rule);
+  vertical-align: top;
+}
+
+table.outcome tr:first-child td { border-block-start: 0; }
+table.outcome td:last-child { padding-inline-end: 0; text-align: end; }
+
+table.outcome .name {
+  inline-size: var(--gutter);
+  font-family: var(--face-data);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+
+table.outcome .waiting {
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.125rem 0.4375rem;
+  border: 1px solid var(--tone, var(--rule-firm));
+  border-radius: 2px;
+  background: var(--wash, transparent);
+  color: var(--tone, var(--ink));
+  font-family: var(--face-data);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+
+/* --- Sending --------------------------------------------------------------- */
+
+.sendable {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-block-start: var(--s3);
+}
+
+.link-out {
+  display: block;
+  margin-block-start: var(--s2);
+  padding: var(--s2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink-soft);
+  font-family: var(--face-data);
+  font-size: 0.625rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  max-block-size: 5rem;
+  overflow-y: auto;
+}
+
+/* --- The drawing ----------------------------------------------------------- */
+/* Two bars on one axis, under a dimension line whose measurement is a question
+   mark. That mark is the honest part: the protocol says which way the ranges
+   sit and never how far apart, so there is no number to put there. */
+
+.diagram {
+  display: block;
+  inline-size: 100%;
+  max-inline-size: 15rem;
+  block-size: auto;
+  margin-block-start: var(--s2);
+}
+
+.diagram .mine { fill: var(--ink); }
+.diagram .theirs { fill: var(--tone, var(--ink-soft)); }
+.diagram .axis { fill: var(--rule); }
+.diagram .dim { stroke: var(--rule-firm); stroke-width: 1; fill: none; }
+.diagram text { fill: var(--ink-soft); font-size: 8px; }
+
+.diagram .unknown {
+  fill: var(--tone, var(--ink-soft));
+  font-family: var(--face-data);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.diagram-note {
+  margin: var(--s1) 0 0;
+  color: var(--ink-soft);
+  font-family: var(--face-data);
+  font-size: 0.625rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+table.outcome .diagram { max-inline-size: 11rem; }
+table.outcome .diagram-note { display: none; }   /* said once, under the verdict */
+
+/* --- Band picker ------------------------------------------------------------ */
+
+fieldset {
+  margin: 0;
+  padding: var(--s4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+
+legend { padding-inline: var(--s2); }
+
+/* One rail with two handles. The rail and the span are drawn here; the inputs
+   on top contribute only their thumbs, so there is a single visible track. */
+.interval {
+  /* The rail, the span and the two inputs all need these, and only a common
+     ancestor can give them: a custom property inherits down, and the rail is
+     a sibling of the inputs rather than a child. Declaring them on the input
+     alone left the rail with no height at all. */
+  --track: 2px;
+  --thumb: 1.5rem;     /* the height of the invisible grab area */
+  --grab: 1rem;        /* and its width, which the glyphs are placed against */
+
+  position: relative;
+  block-size: 2rem;
+  margin-block-end: var(--s3);
+}
+
+.interval-rail {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: calc(50% - var(--track) / 2);
+  block-size: var(--track);
+  background: var(--rule-firm);
+}
+
+.interval input[type="range"] {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-start: 0;
+}
+
+/* Set as the masthead sets them, so the control and the mark are the same
+   pair of brackets. Darker than the masthead's, because these are handles
+   somebody has to find and drag rather than a logo to be looked at. */
+.interval .jaw {
+  position: absolute;
+  inset-block-start: 50%;
+  translate: -50% -50%;
+  font-family: var(--face-data);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  /* Decoration: every pointer and every key goes to the input underneath. */
+  pointer-events: none;
+}
+
+.interval .jaw-lo { inset-inline-start: var(--at-lo, 0%); }
+
+.interval .jaw-hi { inset-inline-start: var(--at-hi, 100%); }
+
+/* Native, so it gets the platform's own picker on a phone. */
+select {
+  padding: 0.4375rem var(--s2);
+  border: 1px solid var(--rule-firm);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.9375rem;
+  min-block-size: 2rem;
+}
+
+.band-ends {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s2) var(--s3);
+}
+
+.band-end {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  margin: 0;
+}
+
+.band-end output {
+  min-inline-size: 5.5rem;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.band-join {
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+}
+
+/* Square, so a pair of them reads as one stepper rather than two buttons. */
+.nudge {
+  min-inline-size: 2rem;
+  padding-inline: 0;
+  font-family: var(--face-data);
+  font-size: 0.875rem;
+  line-height: 1;
+}
+
+
+/* Native control, restyled. WebKit and Firefox pseudo-elements must live in
+   separate rule blocks: a browser drops the whole rule if it meets a vendor
+   pseudo-element it does not know. */
+
+input[type="range"] {
+  appearance: none;
+  inline-size: 100%;
+  block-size: 2rem;      /* hit area, larger than the drawn track */
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+input[type="range"] { pointer-events: none; }
+
+input[type="range"]::-webkit-slider-runnable-track {
+  block-size: var(--track);
+  background: transparent;
+}
+
+/* Invisible, and only as big as it needs to be to catch a thumb: what the
+   reader sees is the glyph drawn over it. Its width has to match the one the
+   glyphs are placed against, or the two drift apart along the rail. */
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  /* The input itself is transparent to the pointer so that the handle below
+     it stays reachable; the thumb takes the pointer back. */
+  pointer-events: auto;
+  inline-size: var(--grab);
+  block-size: var(--thumb);
+  margin-block-start: calc((var(--track) - var(--thumb)) / 2);
+  border: 0;
+  background: transparent;
+}
+
+input[type="range"]::-moz-range-track {
+  block-size: var(--track);
+  background: transparent;
+}
+
+input[type="range"]::-moz-range-progress {
+  block-size: var(--track);
+  background: transparent;
+}
+
+input[type="range"]::-moz-range-thumb {
+  pointer-events: auto;
+  inline-size: var(--grab);
+  block-size: var(--thumb);
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+input[type="range"]:focus-visible { outline: 2px solid var(--over); outline-offset: 4px; }
+
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: filter 120ms ease, border-color 120ms ease, color 120ms ease; }
+}
+
+/* An empty list is an invitation, so it gets the same weight as a card rather
+   than a line of grey text. */
+.card.empty { border-style: dashed; background: transparent; }
+.card.empty p:first-child { font-weight: 600; margin-block-end: var(--s2); }
+
+/* --- Filed-answer dialog --------------------------------------------------- */
+/* Reading a reply files it and says so. That is a moment, not a destination,
+   so it gets a dialog rather than a screen with a way back from it. */
+
+dialog {
+  inline-size: min(26rem, calc(100vw - 2 * var(--s4)));
+  padding: var(--s5);
+  border: 1px solid var(--rule-firm);
+  border-radius: var(--radius);
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+dialog::backdrop { background: light-dark(rgb(20 26 32 / 45%), rgb(0 0 0 / 60%)); }
+dialog h2 { margin-block-end: var(--s4); }
+dialog .actions { margin-block-start: var(--s4); }
+
+/* A question waiting to be answered is the only thing here that asks something
+   of the reader, so it is the only card that looks unfinished. */
+.card.waiting-card { border-color: var(--rule-firm); border-inline-start-width: 2px; }

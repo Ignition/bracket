@@ -1,0 +1,10 @@
+# Pinned so a check that passes locally passes in CI. `stable` on a runner is
+# whatever shipped most recently, and clippy gains lints with each release, so
+# tracking it fails pushes that changed nothing relevant. Moving this version
+# is a deliberate step, with whatever new lints it brings fixed alongside.
+#
+# rustup reads this file, so `cargo` and `clippy` use it without anyone asking.
+[toolchain]
+channel = "1.100.0"
+components = ["rustfmt", "clippy"]
+targets = ["wasm32-unknown-unknown"]
