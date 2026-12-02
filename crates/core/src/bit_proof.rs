@@ -123,8 +123,8 @@ impl EncryptedBit {
         &self.ciphertext
     }
 
-    /// Wire form: the ciphertext's two points, then the proof's four
-    /// commitments, then its three scalars.
+    /// Wire form: the ciphertext's two points, then the proof's four scalars.
+    /// The commitments are not among them; a verifier derives those.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut bytes = Vec::with_capacity(CIPHERTEXT_LEN + BIT_PROOF_LEN);
         for point in [self.ciphertext.c1, self.ciphertext.c2] {

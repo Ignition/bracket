@@ -134,3 +134,56 @@ fn an_honestly_built_bit_verifies() {
         assert_eq!(secret.decrypt(encrypted.ciphertext()), Some(bit as u8));
     }
 }
+
+/// The proof must not say which bit it is about.
+///
+/// The argument is that every scalar on the wire is uniform whichever branch
+/// is the real one: the fabricated branch's challenge and response are drawn
+/// at random, and the real branch's response is a fresh nonce plus a multiple
+/// of the mask, which is uniform because the nonce is. So the four scalars
+/// have the same distribution either way.
+///
+/// The argument is worth checking because the way it breaks is not subtle. If
+/// a later change let the real branch sit in a fixed slot, or left a field
+/// constant for one value of the bit, the bit would be readable off the wire
+/// by anyone holding the link. This looks for that: a byte position whose
+/// average differs between the two classes is a byte position that leaks.
+#[test]
+fn a_proof_does_not_betray_its_bit() {
+    use rand::rngs::StdRng;
+    use rand::SeedableRng;
+
+    let mut rng = StdRng::seed_from_u64(0x6269_745f_7a6b);
+    let public = SecretKey::random(&mut rng).public();
+
+    const RUNS: usize = 400;
+    let mut totals = [[0u64; 2]; BIT_PROOF_LEN];
+
+    for run in 0..RUNS {
+        for (index, bit) in [false, true].into_iter().enumerate() {
+            let bytes = EncryptedBit::new(public, bit, &mut rng).to_bytes();
+            // The proof only; the ciphertext ahead of it is a different claim.
+            for (position, byte) in bytes[CIPHERTEXT_LEN..].iter().enumerate() {
+                totals[position][index] += u64::from(*byte);
+            }
+        }
+        let _ = run;
+    }
+
+    // What matters is that the two classes agree, not what they agree on: the
+    // top byte of a scalar is never uniform over 0..=255, because a scalar is
+    // reduced modulo a group order just under 2^252 and so its high byte
+    // never exceeds 0x10. That is true of a proof of either bit, which is the
+    // whole point.
+    for (position, counts) in totals.iter().enumerate() {
+        let gap = (counts[0] as f64 - counts[1] as f64).abs() / RUNS as f64;
+        let ceiling = if position % 32 == 31 { 3.0 } else { 25.0 };
+        assert!(
+            gap < ceiling,
+            "byte {position} averages {:.1} in a proof of false and {:.1} in one of \
+             true, a difference of {gap:.1}: that byte is telling them apart",
+            counts[0] as f64 / RUNS as f64,
+            counts[1] as f64 / RUNS as f64,
+        );
+    }
+}

@@ -65,9 +65,21 @@ run_one "both branches derive from branch zero's challenge" \
   "            a[branch] = RistrettoPoint::mul_base(&z[branch]) - e[branch] * self.ciphertext.c1;" \
   "            a[branch] = RistrettoPoint::mul_base(&z[branch]) - e[0] * self.ciphertext.c1;"
 
-run_one "public key dropped from the challenge transcript" \
-  "    hasher.update(public.point().compress().as_bytes());" \
-  "    // key omitted"
+# Dropping the key or the ciphertext from the hash is an equivalent mutation
+# now, not a gap: a verifier derives a = zG - e*c1 and b = zP - e(c2 - iG), so
+# hashing a and b already binds c1, c2 and the key. The sabotages below go at
+# what the derivation itself rests on instead.
+run_one "the response is not bound to the challenge" \
+  "        z[real] = nonce + e_real * mask;" \
+  "        z[real] = nonce + e_fake * mask;"
+
+run_one "the fabricated branch is not fabricated" \
+  "        a[fake] = RistrettoPoint::mul_base(&z_fake) - e_fake * ciphertext.c1;" \
+  "        a[fake] = RistrettoPoint::mul_base(&z_fake);"
+
+run_one "the transcript label is dropped" \
+  "    hasher.update(TRANSCRIPT_LABEL);" \
+  "    // label omitted"
 
 run_one "ciphertext dropped from the challenge transcript" \
   "    hasher.update(ciphertext.c1.compress().as_bytes());
