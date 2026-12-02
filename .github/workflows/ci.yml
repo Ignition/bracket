@@ -52,6 +52,20 @@ jobs:
         with:
           node-version: '22'
 
+      # Installs elan only. elan then reads proof/lean-toolchain, the way
+      # rustup reads rust-toolchain.toml, so the Lean version comes from the
+      # repository. The action's own build and test steps are off because
+      # build.py runs them, along with the audit of what the proofs rest on
+      # that a bare `lake build` would not do.
+      - uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: proof
+          auto-config: false
+          build: false
+          test: false
+          lint: false
+          use-mathlib-cache: false
+
       # The optimiser and the minifier, at the versions the lockfile records.
       # Not the machine's: a stale binaryen corrupts wasm-bindgen's externref
       # table and the module throws on load, which no Rust test would notice.

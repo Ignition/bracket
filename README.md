@@ -42,9 +42,11 @@ what they said is a conversation rather than a feature.
   one from the other needs a multiplication additive encryption does not have,
   so each answer narrows your range by more than the relation alone would.
   That is why one question per round.
-- **Four of the nine bit-proof sabotages survive**, so the tests do not fully
-  pin how the proof binds its transcript. `mutate` reports them without
-  failing.
+- **Two of the eleven bit-proof sabotages survive.** Both drop something from
+  the challenge hash that the hash still covers by another route, since
+  verification derives each commitment from the ciphertext and the key. They
+  are the same check reached differently rather than a gap. `mutate` reports a
+  survivor without failing.
 - **The page itself is not tested.** The Rust is, and the WebAssembly boundary
   is, but nothing drives the interface.
 - **Long links are unmeasured.** An invite reaches 6,338 characters; whether
@@ -93,6 +95,11 @@ count by what a link can carry, since each endpoint costs `log2(BANDS)`
 encrypted bits, and the cap by what makes an answer mean anything.
 
 **Changing the wire format.** `the_wire_layout_is_pinned_to_its_version` in
+`proof/` proves the three claims the design rests on, for every integer
+interval rather than for the axis the Rust enumerates, and says plainly what it
+does not cover: everything that makes the numbers secret. `proof/README.md` has
+the correspondence and the limits.
+
 `crates/core/tests/fragment.rs` fails if any length changes, and its note says
 what to do. The rule it enforces came from getting it wrong: a field was
 dropped from the reply and the version stayed put, so payloads from the
@@ -111,6 +118,7 @@ bash scripts/mutation-test.sh         # breaks the relation, expects the tests t
 bash scripts/mutation-test-crypto.sh  # breaks the bit proof, same
 bash scripts/check-wasm.sh            # both legs through the real bindings
 bash scripts/check-http.sh            # MIME types, CSP, cache headers, no third-party references
+bash scripts/check-proof.sh           # the Lean proofs, and what they rest on
 node scripts/check-vault.mjs          # storage encryption: sealing, tampering, wrong passphrase
 node scripts/check-diagrams.mjs       # each diagram depicts the relation it claims
 node scripts/check-filing.mjs         # a reply lands on the friend it came from, once
@@ -123,7 +131,8 @@ A passing suite is not evidence that the tests would catch a break, so the two
 mutation scripts sabotage the implementation and report whether the suite
 notices. A sabotage that no longer matches the code fails the run: it tested
 nothing, and saying so quietly is how a suite rots. A sabotage that survives
-does not fail the run, because some are known gaps; read the output for those.
+does not fail the run, because a mutation can be equivalent to the code it
+replaces; read the output and decide which it is.
 
 ### Publishing
 

@@ -16,6 +16,10 @@
 
 /node_modules/
 
+# Lake's build output and its record of the resolved toolchain. The toolchain
+# itself is pinned by proof/lean-toolchain, which is tracked.
+/proof/.lake/
+
 __pycache__/
 
 # Claude Code's worktrees live inside the repository. Settings under .claude

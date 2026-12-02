@@ -204,6 +204,10 @@ def checks(fast: bool) -> list[Step]:
         # not part of every run. Slow, but they are the assurance the design
         # rests on, so CI spends the time on every push.
         Step("exhaustive proofs", ["cargo", "test", "--quiet", "--", "--ignored"], slow=True),
+        # The Lean development, and an audit of what its theorems rest on. A
+        # proof that compiles can still establish nothing, so the build alone
+        # is not the check.
+        Step("proof", ["bash", "scripts/check-proof.sh"], slow=True),
         Step("markup", [sys.executable, "scripts/check-markup.py"]),
         Step("diagrams", [node, "scripts/check-diagrams.mjs"]),
         Step("vault", [node, "--no-warnings", "scripts/check-vault.mjs"]),

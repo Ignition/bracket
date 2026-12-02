@@ -38,8 +38,16 @@ use crate::elgamal::{Ciphertext, PublicKey, SecretKey};
 
 use crate::EncryptedBit;
 
-/// Keeps `z_i` away from zero below the first differing bit. It has to exceed
-/// the largest value `1 - d_i` can take, which is two.
+/// Keeps `z_i` away from zero below the first differing bit.
+///
+/// Any multiplier of one or more does that, because `e_i` and `1 - d_i` are
+/// both non-negative once every transmitted bit really is a bit, and nothing
+/// non-negative cancels. The per-bit proofs are what make that hold, so this
+/// constant is margin rather than mechanism: it is the bit proofs failing, not
+/// a smaller multiplier, that would let a `z_i` reach zero early.
+///
+/// What does have to hold is that `SEPARATION * ENDPOINT_BITS + 2` stays below
+/// the group order, so the sum never wraps. At eight bits that is twenty-six.
 const SEPARATION: u8 = 3;
 
 /// One endpoint, bit by bit, each bit carrying its own well-formedness proof.

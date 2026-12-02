@@ -1,0 +1,10 @@
+name = "bracket"
+defaultTargets = ["Bracket"]
+
+# No Mathlib. Everything proved here is linear integer arithmetic and case
+# analysis, which `omega` and `decide` handle from core, so the whole thing
+# builds in seconds and can run on every push rather than needing a cache of
+# somebody else's library.
+
+[[lean_lib]]
+name = "Bracket"
