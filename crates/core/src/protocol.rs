@@ -18,6 +18,27 @@ use crate::elgamal::{PublicKey, SecretKey};
 use crate::party::Party;
 use crate::{Comparisons, Currency, Envelope, Leg, Range, Relation, RoundId};
 
+/// The shape of a stored round, so a later one can be told apart from damage.
+///
+/// Versioned separately from the wire format, because the two change for
+/// different reasons: a link lives for days and a stored round lives until its
+/// owner deletes it, holding the only copy of the key that reads its replies.
+/// A build that adds a field here and finds an older blob has to be able to say
+/// which it is, or it cannot migrate the round and cannot honestly report it as
+/// lost either.
+pub const STATE_VERSION: u8 = 1;
+
+/// Why a stored round could not be read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum StateError {
+    /// Written by a build that laid the state out differently. The version is
+    /// carried so a reader for it can be chosen, and so the owner can be told
+    /// what happened rather than that their data is broken.
+    UnsupportedVersion { version: u8 },
+    /// The expected version, and not the expected shape.
+    Malformed,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProtocolError {
     /// The envelope is a different message than the one expected.
@@ -143,7 +164,8 @@ impl Round {
     /// key if the round is still open. A closed round serialises without one,
     /// so restoring it cannot bring back the ability to read replies.
     pub fn to_state(&self) -> Vec<u8> {
-        let mut bytes = Vec::with_capacity(12 + 32 + self.me.wire_len());
+        let mut bytes = Vec::with_capacity(13 + 32 + self.me.wire_len());
+        bytes.push(STATE_VERSION);
         bytes.extend_from_slice(&self.id.as_bytes());
         bytes.push(self.range.lo());
         bytes.push(self.range.hi());
@@ -159,21 +181,32 @@ impl Round {
         bytes
     }
 
-    pub fn from_state(bytes: &[u8]) -> Option<Self> {
-        if bytes.len() < 12 {
-            return None;
+    pub fn from_state(bytes: &[u8]) -> Result<Self, StateError> {
+        // The version leads, and unlike the wire envelope there is no checksum
+        // to consult first: this blob only ever arrives from inside the
+        // authenticated vault, so a byte cannot change without the decryption
+        // failing. An unexpected version here means a different build wrote
+        // it, not that it was damaged in transit.
+        let (&version, body) = bytes.split_first().ok_or(StateError::Malformed)?;
+        if version != STATE_VERSION {
+            return Err(StateError::UnsupportedVersion { version });
+        }
+        if body.len() < 11 {
+            return Err(StateError::Malformed);
         }
         let mut id = [0u8; 8];
-        id.copy_from_slice(&bytes[..8]);
-        let range = Range::new(bytes[8], bytes[9]).ok()?;
-        let currency = Currency::from_tag(bytes[10])?;
-        let (me, rest) = Party::read_from(&bytes[11..])?;
-        let secret = match rest.first()? {
+        id.copy_from_slice(&body[..8]);
+        let range = Range::new(body[8], body[9]).map_err(|_| StateError::Malformed)?;
+        let currency = Currency::from_tag(body[10]).ok_or(StateError::Malformed)?;
+        let (me, rest) = Party::read_from(&body[11..]).ok_or(StateError::Malformed)?;
+        let secret = match rest.first().ok_or(StateError::Malformed)? {
             0 if rest.len() == 1 => None,
-            1 if rest.len() == 33 => Some(SecretKey::from_scalar_bytes(&rest[1..])?),
-            _ => return None,
+            1 if rest.len() == 33 => {
+                Some(SecretKey::from_scalar_bytes(&rest[1..]).ok_or(StateError::Malformed)?)
+            }
+            _ => return Err(StateError::Malformed),
         };
-        Some(Self {
+        Ok(Self {
             id: RoundId::from_bytes(id),
             range,
             currency,

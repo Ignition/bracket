@@ -11,7 +11,7 @@ use wasm_bindgen::prelude::*;
 
 use bracket_core::{
     answer as core_answer, band_bounds, read_invite, Currency, Envelope, Leg, Party, Range,
-    Relation, Round, BANDS, MAX_NAME_BYTES, MAX_WIDTH, PAY_CEILING, PAY_FLOOR,
+    Relation, Round, StateError, BANDS, MAX_NAME_BYTES, MAX_WIDTH, PAY_CEILING, PAY_FLOOR,
 };
 
 fn fail(message: &str) -> JsError {
@@ -137,7 +137,7 @@ pub fn open_round(lo: u8, hi: u8, my_name: &str, currency: &str) -> Result<Strin
 /// One invite per friend, named for them, so a reply can be attributed.
 #[wasm_bindgen(js_name = inviteFor)]
 pub fn invite_for(state: &str, friend_name: &str) -> Result<String, JsError> {
-    let round = Round::from_state(&decode(state)?).ok_or_else(|| fail("that round is damaged"))?;
+    let round = round_from(state)?;
     if !round.is_open() {
         return Err(fail("this round is closed, so it cannot issue invites"));
     }
@@ -169,15 +169,30 @@ pub fn inspect_invite(fragment: &str) -> Result<String, JsError> {
     ))
 }
 
+/// A stored round, with the two ways it can fail kept apart.
+///
+/// A round saved by another build is not damage, and saying so matters: the
+/// owner still has the round, and the advice is to open the version that wrote
+/// it rather than to assume it is gone.
+fn round_from(state: &str) -> Result<Round, JsError> {
+    Round::from_state(&decode(state)?).map_err(|error| match error {
+        StateError::UnsupportedVersion { .. } => fail(
+            "this question was saved by a different version of Bracket, so this \
+             page cannot read it.",
+        ),
+        StateError::Malformed => fail("that round is damaged"),
+    })
+}
+
 #[wasm_bindgen(js_name = closeRound)]
 pub fn close_round(state: &str) -> Result<String, JsError> {
-    let round = Round::from_state(&decode(state)?).ok_or_else(|| fail("that round is damaged"))?;
+    let round = round_from(state)?;
     Ok(URL_SAFE_NO_PAD.encode(round.close().to_state()))
 }
 
 #[wasm_bindgen(js_name = roundSummary)]
 pub fn round_summary(state: &str) -> Result<String, JsError> {
-    let round = Round::from_state(&decode(state)?).ok_or_else(|| fail("that round is damaged"))?;
+    let round = round_from(state)?;
     let range = round.range();
     let (lo, _) = band_bounds(range.lo()).expect("valid band");
     let (_, hi) = band_bounds(range.hi()).expect("valid band");
@@ -218,7 +233,7 @@ pub fn answer_invite(fragment: &str, lo: u8, hi: u8) -> Result<String, JsError> 
 
 #[wasm_bindgen(js_name = readReply)]
 pub fn read_reply(state: &str, fragment: &str) -> Result<String, JsError> {
-    let round = Round::from_state(&decode(state)?).ok_or_else(|| fail("that round is damaged"))?;
+    let round = round_from(state)?;
     let envelope = envelope_from(fragment)?;
     let reply = round.read_reply(&envelope).map_err(|error| match error {
         bracket_core::ProtocolError::Closed => fail(
