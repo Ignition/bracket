@@ -98,6 +98,22 @@
         <p class="error" id="lock-error" hidden></p>
         <p class="meta" id="lock-note">There is no recovery. Lose it and the record is gone.</p>
       </div>
+
+      <!-- Shown only when this page cannot open the saved data at all, which no
+           passphrase will fix. The erase control on the home panel is behind an
+           unlock that will never succeed, so without this the only way out is
+           the developer tools. The record is offered for copying first, because
+           it is still readable by whatever wrote it and erasing is final. -->
+      <div class="card quiet-card" id="lock-stuck" hidden>
+        <p class="meta" id="lock-stuck-note"></p>
+        <textarea id="lock-stuck-dump" rows="4" spellcheck="false" readonly></textarea>
+        <p class="actions">
+          <button type="button" class="small" id="lock-stuck-copy">Copy saved data</button>
+          <button type="button" class="danger small" id="lock-stuck-erase">Erase saved data</button>
+        </p>
+        <p class="meta">Copy it somewhere first if you might open it in the version that
+          wrote it. Erasing cannot reach a copy a friend already has.</p>
+      </div>
     </section>
 
     <!-- 2. Everything on the go, asked and answered. -->

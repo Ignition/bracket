@@ -13,7 +13,26 @@
 // What it does not: a session that is already unlocked, a keylogger, or anyone
 // who can run script on this origin while the key is in memory.
 
-const VERSION = 1;
+export const VERSION = 1;
+
+/**
+ * A record this build cannot read, carrying the version that wrote it.
+ *
+ * Separate from the other failures because it is the only one where the
+ * passphrase is irrelevant and retrying is pointless. The caller needs to tell
+ * it apart to offer anything useful, and the stored version is what a reader
+ * for that shape would key on.
+ */
+export class VaultVersionError extends Error {
+  constructor(stored) {
+    super(
+      `This saved data was written by version ${stored} of Bracket, and this `
+      + `page reads version ${VERSION}. The passphrase is not the problem.`,
+    );
+    this.name = 'VaultVersionError';
+    this.stored = stored;
+  }
+}
 
 // OWASP's floor for PBKDF2-SHA256. Paid once per unlock, not per save.
 const ITERATIONS = 310_000;
@@ -82,7 +101,7 @@ export async function create(passphrase) {
  */
 export async function unlock(passphrase, record) {
   if (record.v !== VERSION) {
-    throw new Error('This record was written by a different version.');
+    throw new VaultVersionError(record.v);
   }
   if (
     !Number.isInteger(record.iterations) ||

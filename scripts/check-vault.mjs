@@ -82,11 +82,39 @@ const other = await vault.create('correct horse battery staple');
 check(other.salt !== made.salt, 'each vault uses a fresh salt');
 
 console.log('\nversioning');
+// A refusal is not enough on its own. The page has to tell this failure apart
+// from a wrong passphrase, because no passphrase will ever get past it and the
+// only control that clears the record sits behind a successful unlock. It also
+// has to carry the version that wrote the record, which is what a reader for
+// that shape would key on.
 try {
   await vault.unlock('correct horse battery staple', { ...sealed, v: 99 });
   check(false, 'an unknown record version is refused');
 } catch (error) {
-  check(/different version/i.test(error.message), 'an unknown record version is refused', error.message);
+  check(
+    error instanceof vault.VaultVersionError,
+    'an unknown record version is refused by its own error type',
+    error.name,
+  );
+  check(error.stored === 99, 'and carries the version that wrote it', String(error.stored));
+  check(
+    /version 99/.test(error.message) && /version 1/.test(error.message),
+    'and names both versions',
+    error.message,
+  );
+}
+
+// A wrong passphrase must not look like a version problem, or the page would
+// offer to erase a record that was about to open.
+try {
+  await vault.unlock('not the passphrase', sealed);
+  check(false, 'a wrong passphrase is refused');
+} catch (error) {
+  check(
+    !(error instanceof vault.VaultVersionError),
+    'a wrong passphrase is not reported as a version problem',
+    error.message,
+  );
 }
 
 console.log('\nwork factor');

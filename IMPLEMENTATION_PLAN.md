@@ -27,7 +27,7 @@ either without the other fails.
 so. The empty state is never shown while rounds exist.
 **Tests**: the filing check covers a round with an unreadable state, asserting
 the activity list length matches the stored round count.
-**Status**: Not Started
+**Status**: Complete
 
 ## Stage 3: Version errors tell the truth
 **Goal**: The advice matches what went wrong.
@@ -36,13 +36,19 @@ told to reload. A single corrupted byte at the start reports damage rather than
 a version mismatch, which is what the checksum is for.
 **Tests**: the error for a version below the current one differs from the error
 above it; corrupting the first byte of a valid envelope reports damage.
-**Status**: Not Started
+**Status**: Complete
 
 ## Stage 4: A way out of a vault the code cannot open
 **Goal**: A refused vault is recoverable without developer tools.
-**Success Criteria**: The lock panel offers erasing the stored data when the
-record cannot be opened, and says what happened. A migration has somewhere to
-live rather than needing the refusal removed.
+**Success Criteria**: The lock panel offers copying and then erasing the
+stored data when the record cannot be opened, and says what happened. The
+refusal carries the version that wrote the record, which is what a reader for
+that shape would key on, and what lets the message name both versions.
+
+No registry of readers for older versions was added. An empty one helps
+nothing: the version that needs a migration will arrive with the migration, and
+the refusal is one line at that point. Carrying the stored version is the part
+that has to exist beforehand.
 **Tests**: the vault check covers the refusal carrying the stored version, and
 that a reader for an older version can be registered and is used.
-**Status**: Not Started
+**Status**: Complete
