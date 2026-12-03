@@ -119,6 +119,44 @@ check(
     f"only in crate: {sorted(offered - flagged)}; only in page: {sorted(flagged - offered)}",
 )
 
+print("\nthe published id contract")
+# Every id below has been served to a browser, and a browser keeps the page it
+# was served. The entry page is the one file whose URL cannot carry a build
+# tag, so a cached copy can be paired with a much newer script for as long as
+# that copy survives, and the script can only find an element the cached page
+# already had.
+#
+# Adding an id is therefore free and removing or renaming one is not: a rename
+# reads as a removal to every page already out there, and passes every other
+# check here because both files move together. So the set is pinned. Growing
+# it is a line in this list; shrinking it is a decision about everyone holding
+# an older page.
+PUBLISHED_IDS = {
+    "activity", "answer-heading", "answer-out", "answer-sub", "confirm-field",
+    "data-clear", "data-copy", "data-dump", "data-panel", "data-summary",
+    "error-home", "error-text", "how-heading", "lock-blurb", "lock-error",
+    "lock-form", "lock-heading", "lock-note", "lock-now", "lock-stuck",
+    "lock-stuck-copy", "lock-stuck-dump", "lock-stuck-erase",
+    "lock-stuck-note", "main", "outcome", "outcome-body", "outcome-done",
+    "outcome-title", "panel-answer", "panel-error", "panel-home", "panel-lock",
+    "passphrase", "passphrase-again", "paste-box", "paste-go", "picker-theirs",
+    "send-answer", "start-round", "starter", "tpl-picker", "unlock",
+}
+
+withdrawn = sorted(PUBLISHED_IDS - ids_html)
+check(
+    not withdrawn,
+    "no id that has been published is gone",
+    f"{', '.join(withdrawn)} -- a cached page still looks for these",
+)
+
+fresh = sorted(ids_html - PUBLISHED_IDS)
+check(
+    not fresh,
+    "every id in the page is in the contract",
+    f"{', '.join(fresh)} -- add to PUBLISHED_IDS, and keep the script tolerant of its absence",
+)
+
 print("\nbinding")
 # A cached entry page can be paired with a newer script, because the page is
 # the one file whose URL cannot carry a build tag and each file expires on its

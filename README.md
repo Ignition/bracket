@@ -156,6 +156,21 @@ expiring on its own timer is what makes that pairing reachable rather than
 theoretical. Anything the script binds to therefore has to be optional, which
 `on` in `web/app.js` is for, and which `check-markup.py` enforces.
 
+So the entry page is the expensive file to change and the assets are the cheap
+ones, and volatility belongs in the assets. What the page does carry is a
+contract: a browser keeps the copy it was served, and a script can only find
+an element that copy already had. Adding an id costs nothing, because the
+script treats anything newer as optional. Removing or renaming one is a
+decision about everyone holding an older page, and a rename reads as a removal
+to every one of them while passing every check that looks at the two files
+together. `check-markup.py` pins the published set so that shrinking it has to
+be deliberate.
+
+Markup stays in the page rather than being built by the script, which is why
+there is a contract to pin at all. It is what lets the lock form paint without
+waiting for the WebAssembly module, which needs only the DOM and local
+storage.
+
 If a link from a newer version arrives at a stale page, the page refetches
 itself past the cache rather than reporting that the link is bad, which it is
 not. It does that once, and a marker in the address stops it repeating. That
