@@ -205,6 +205,18 @@ pub fn close_round(state: &str) -> Result<String, JsError> {
     Ok(URL_SAFE_NO_PAD.encode(round.close().to_state()))
 }
 
+/// One round's state in the current layout, read from whichever layout it is
+/// already in.
+///
+/// Returns an unchanged string when it is already current, so the caller can
+/// migrate a whole store and write only if something moved. Reading older
+/// layouts keeps old rounds working; this is what stops that reader from having
+/// to carry anything saved from now on.
+#[wasm_bindgen(js_name = upgradeRound)]
+pub fn upgrade_round(state: &str) -> Result<String, JsError> {
+    Ok(URL_SAFE_NO_PAD.encode(round_from(state)?.to_state()))
+}
+
 #[wasm_bindgen(js_name = roundSummary)]
 pub fn round_summary(state: &str) -> Result<String, JsError> {
     let round = round_from(state)?;

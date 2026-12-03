@@ -167,12 +167,32 @@ try { w.readReply(closed, reply.reply); check('a closed round cannot read a repl
 catch (e) { check('a closed round cannot read a reply', /closed/.test(e.message), e.message); }
 check('a closed round reports itself closed', JSON.parse(w.roundSummary(closed)).open === false);
 
+// A round saved before the state carried a version still opens, and opening it
+// is what moves it forward. Losing these would destroy the only copy of the key
+// that reads each round's replies.
+{
+  const current = Buffer.from(sized.state, 'base64url');
+  const older = current.subarray(1).toString('base64url');
+
+  check('a round saved by the previous build still reads', (() => {
+    try { return JSON.parse(w.roundSummary(older)).me === longName; }
+    catch { return false; }
+  })());
+
+  const migrated = w.upgradeRound(older);
+  check('reading it migrates it to the current layout', migrated === sized.state, migrated);
+  check('and migrating again changes nothing', w.upgradeRound(migrated) === migrated);
+  check('a round already current is returned unchanged', w.upgradeRound(sized.state) === sized.state);
+}
+
 // A round saved by another build is still the owner's round, and the key that
 // reads its replies is still in it. The page can only say so if the boundary
 // tells it apart from a damaged blob.
 {
   const bytes = Buffer.from(sized.state, 'base64url');
   bytes[0] = bytes[0] + 1;
+  // Not readable as the pre-version layout either: at those offsets the
+  // currency field lands on a band endpoint that is not a currency tag.
   const fromElsewhere = bytes.toString('base64url');
   let versionError = '';
   try { w.roundSummary(fromElsewhere); }

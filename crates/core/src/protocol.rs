@@ -181,24 +181,53 @@ impl Round {
         bytes
     }
 
+    /// Reads every version this build knows, so no round becomes unreachable
+    /// because the layout moved on.
+    ///
+    /// There is no checksum to consult first, unlike the wire envelope: this
+    /// blob only ever arrives from inside the authenticated vault, so a byte
+    /// cannot change without the decryption failing. An unexpected leading
+    /// byte means another build wrote it, not that it was damaged.
     pub fn from_state(bytes: &[u8]) -> Result<Self, StateError> {
-        // The version leads, and unlike the wire envelope there is no checksum
-        // to consult first: this blob only ever arrives from inside the
-        // authenticated vault, so a byte cannot change without the decryption
-        // failing. An unexpected version here means a different build wrote
-        // it, not that it was damaged in transit.
-        let (&version, body) = bytes.split_first().ok_or(StateError::Malformed)?;
-        if version != STATE_VERSION {
-            return Err(StateError::UnsupportedVersion { version });
+        let (&first, body) = bytes.split_first().ok_or(StateError::Malformed)?;
+
+        // The current layout is the original with a version byte in front, so
+        // both are read by the same code at different offsets.
+        if first == STATE_VERSION {
+            if let Ok(round) = Self::read_fields(body) {
+                return Ok(round);
+            }
         }
-        if body.len() < 11 {
+
+        // Before the version byte the state began straight away with the round
+        // id. That id is random, so its first byte is sometimes the current
+        // version, which is why the versioned read above is attempted first
+        // and this is a fallback rather than the other branch of an `else`.
+        //
+        // The two readings are not perfectly distinguishable, and nothing can
+        // make them so: a reading that succeeds re-encodes to the bytes it came
+        // from either way. What keeps them apart in practice is that the
+        // offsets differ, so the older bytes have to pass band, currency and
+        // name checks against fields that are not those fields.
+        Self::read_fields(bytes).map_err(|_| {
+            if first == STATE_VERSION {
+                StateError::Malformed
+            } else {
+                StateError::UnsupportedVersion { version: first }
+            }
+        })
+    }
+
+    /// The fields, in the order every version has written them.
+    fn read_fields(bytes: &[u8]) -> Result<Self, StateError> {
+        if bytes.len() < 11 {
             return Err(StateError::Malformed);
         }
         let mut id = [0u8; 8];
-        id.copy_from_slice(&body[..8]);
-        let range = Range::new(body[8], body[9]).map_err(|_| StateError::Malformed)?;
-        let currency = Currency::from_tag(body[10]).ok_or(StateError::Malformed)?;
-        let (me, rest) = Party::read_from(&body[11..]).ok_or(StateError::Malformed)?;
+        id.copy_from_slice(&bytes[..8]);
+        let range = Range::new(bytes[8], bytes[9]).map_err(|_| StateError::Malformed)?;
+        let currency = Currency::from_tag(bytes[10]).ok_or(StateError::Malformed)?;
+        let (me, rest) = Party::read_from(&bytes[11..]).ok_or(StateError::Malformed)?;
         let secret = match rest.first().ok_or(StateError::Malformed)? {
             0 if rest.len() == 1 => None,
             1 if rest.len() == 33 => {

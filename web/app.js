@@ -10,6 +10,7 @@ import init, {
   inspectInvite,
   closeRound,
   roundSummary,
+  upgradeRound,
   answerInvite,
   readReply,
   legOf,
@@ -989,6 +990,34 @@ function storedVault() {
   }
 }
 
+/* Move saved rounds to the current state layout.
+
+   Reading handles every layout this build knows, so nothing depends on this
+   running. What it buys is that writing only ever produces the current layout:
+   migrate each round once and the readers for older ones stop carrying
+   anything saved from here on, which is what makes retiring one of them a
+   decision rather than a guess about who still has old data.
+
+   A round this build cannot read at all is left exactly as found, to be shown
+   as unreadable rather than rewritten or dropped. */
+async function migrateRounds() {
+  let moved = 0;
+  for (const round of STORE.rounds) {
+    try {
+      const current = upgradeRound(round.state);
+      if (current !== round.state) {
+        round.state = current;
+        moved += 1;
+      }
+    } catch {
+      continue;
+    }
+  }
+  // The write is worth reporting: a migration that silently failed to persist
+  // would run again on every unlock and look like it had worked.
+  return moved === 0 || (await flush());
+}
+
 /* The way out of saved data this page cannot open.
 
    Offers the stored record for copying and then for erasing. The record is
@@ -1049,6 +1078,12 @@ function showLock() {
         const opened = await vault.unlock(phrase, existing);
         VAULT = opened.vault;
         STORE = { rounds: [], pending: [], myName: '', ...opened.contents };
+        if (!(await migrateRounds())) {
+          error.textContent =
+            'Your questions opened, but this browser would not save them in the '
+            + 'current format. They still work; storage may be full.';
+          error.hidden = false;
+        }
       } catch (problem) {
         error.textContent = message(problem);
         error.hidden = false;

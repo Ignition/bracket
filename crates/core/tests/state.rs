@@ -66,10 +66,71 @@ fn damaged_state_is_refused_rather_than_guessed() {
     assert!(Round::from_state(&state[..state.len() - 1]).is_err());
 }
 
-/// A stored round outlives the build that wrote it. When the layout changes,
-/// the owner's existing rounds must be identifiable as old rather than broken,
-/// because that is the difference between migrating them and telling someone
-/// their questions are gone.
+/// The layout before the version byte existed, as that build wrote it: the
+/// same fields with nothing in front of the round id.
+fn as_saved_before_the_version_byte(round: &Round) -> Vec<u8> {
+    let current = round.to_state();
+    assert_eq!(
+        current[0], STATE_VERSION,
+        "the version does not lead the state"
+    );
+    current[1..].to_vec()
+}
+
+/// Rounds saved before the version byte existed still open.
+///
+/// This is the whole point of knowing the version: a round holds the only copy
+/// of the key that reads its replies, so a layout change that cannot read what
+/// came before it does not inconvenience anyone, it destroys their questions.
+#[test]
+fn a_round_saved_before_the_version_byte_still_opens() {
+    let round = Round::open(r(20, 24), me(), Currency::Gbp, &mut OsRng);
+    let reply = answer(&round.invite_for(&them()), r(30, 33), &mut OsRng).unwrap();
+    let expected = round.read_reply(&reply).unwrap().relation();
+
+    let older = as_saved_before_the_version_byte(&round);
+    let restored = Round::from_state(&older).expect("a round saved by the previous build");
+
+    assert_eq!(restored.id(), round.id());
+    assert_eq!(restored.range(), round.range());
+    assert_eq!(restored.currency(), round.currency());
+    assert_eq!(restored.me().as_str(), round.me().as_str());
+    assert_eq!(
+        restored.read_reply(&reply).unwrap().relation(),
+        expected,
+        "the key did not survive the older layout, so the round is unanswerable"
+    );
+}
+
+/// Reading an older round is also how it moves forward: writing only ever
+/// produces the current layout, so one read and save migrates it and the older
+/// reader stops carrying anything newly stored.
+#[test]
+fn reading_an_older_round_rewrites_it_in_the_current_layout() {
+    let round = Round::open(r(20, 24), me(), Currency::Gbp, &mut OsRng);
+    let older = as_saved_before_the_version_byte(&round);
+
+    let migrated = Round::from_state(&older)
+        .expect("a round saved by the previous build")
+        .to_state();
+
+    assert_eq!(migrated, round.to_state(), "migrating changed the round");
+    assert_eq!(migrated[0], STATE_VERSION);
+    assert_eq!(
+        Round::from_state(&migrated).map(|r| r.to_state()).ok(),
+        Some(migrated.clone()),
+        "migrating twice is not the same as migrating once"
+    );
+}
+
+/// A stored round outlives the build that wrote it. A version this build does
+/// not know has to be named as that rather than called damage, because that is
+/// the difference between writing a reader for it and telling someone their
+/// questions are gone.
+///
+/// Deterministic because of the band endpoints chosen here. Read as the layout
+/// that predates the version byte, this blob's currency field lands on the high
+/// band, and 24 is not a currency tag.
 #[test]
 fn state_from_another_version_is_named_rather_than_called_damage() {
     let mut state = Round::open(r(20, 24), me(), Currency::Gbp, &mut OsRng).to_state();
