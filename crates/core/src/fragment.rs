@@ -56,7 +56,7 @@ pub enum FragmentError {
 }
 
 /// Version, leg tag, round id. The body follows, then the integrity tag.
-const HEADER_LEN: usize = 1 + 1 + 8;
+pub const HEADER_LEN: usize = 1 + 1 + 8;
 
 /// Truncated digest over everything preceding it. Four bytes costs six
 /// characters of link and misses a corruption once in four billion.
@@ -65,7 +65,7 @@ const HEADER_LEN: usize = 1 + 1 + 8;
 /// about who produced the payload. Authenticity comes from the well-formedness
 /// proofs inside the body. Its only job is to tell a damaged link apart from a
 /// dishonest one, because those need different things said to the user.
-const TAG_LEN: usize = 4;
+pub const TAG_LEN: usize = 4;
 
 fn tag_for(bytes: &[u8]) -> [u8; TAG_LEN] {
     use sha2::{Digest, Sha256};
@@ -118,14 +118,18 @@ impl Envelope {
         if bytes.len() <= HEADER_LEN + TAG_LEN {
             return Err(FragmentError::TooShort);
         }
-        // Version first, so a future format gets its own error rather than
-        // failing the tag check and being reported as damaged.
-        if bytes[0] != Self::FORMAT_VERSION {
-            return Err(FragmentError::UnsupportedVersion { version: bytes[0] });
-        }
+        // The tag first, then the version. Both orders get one case wrong and
+        // this is the rarer one: checking the version first reports a single
+        // corrupted leading byte as a format mismatch, which sends the reader
+        // to reload a page that was never behind. The tag tells damage from a
+        // deliberate version, so a link that survives it and still disagrees
+        // on the version really was written by another build.
         let (signed, tag) = bytes.split_at(bytes.len() - TAG_LEN);
         if tag_for(signed) != tag {
             return Err(FragmentError::Damaged);
+        }
+        if signed[0] != Self::FORMAT_VERSION {
+            return Err(FragmentError::UnsupportedVersion { version: signed[0] });
         }
         let leg = match signed[1] {
             1 => Leg::Invite,

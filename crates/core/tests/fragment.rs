@@ -1,7 +1,23 @@
-use bracket_core::{Envelope, FragmentError, Leg, RoundId};
+use bracket_core::{Envelope, FragmentError, Leg, RoundId, TAG_LEN};
 
 fn round() -> RoundId {
     RoundId::from_bytes([7; 8])
+}
+
+/// An envelope as another build would have written it: a different version
+/// byte, and a tag that agrees with it.
+///
+/// Re-tagging is the point. A payload with the version changed underneath its
+/// tag is a damaged payload, and the reader is supposed to say so; what has to
+/// be named as a version is one that arrives intact.
+fn as_written_by_version(version: u8, envelope: &Envelope) -> Vec<u8> {
+    use sha2::{Digest, Sha256};
+    let mut bytes = envelope.to_bytes();
+    bytes.truncate(bytes.len() - TAG_LEN);
+    bytes[0] = version;
+    let digest = Sha256::digest(&bytes);
+    bytes.extend_from_slice(&digest[..TAG_LEN]);
+    bytes
 }
 
 fn invite() -> Envelope {
@@ -86,6 +102,17 @@ fn the_wire_layout_is_pinned_to_its_version() {
         (2, 8, 3_203, 2_353),
         "the wire format changed; see this test's note before deciding what to do"
     );
+
+    // The header and the tag are pinned too, because telling an older link
+    // from a damaged one depends on the tag scheme outliving the version it
+    // covers. Change either and an older envelope fails its tag and is
+    // reported as damage, which is the one answer that sends its reader
+    // nowhere useful.
+    assert_eq!(
+        (bracket_core::HEADER_LEN, bracket_core::TAG_LEN),
+        (10, 4),
+        "the envelope header or tag changed; older links can no longer be named as older"
+    );
 }
 
 /// Messaging apps and mail clients wrap, truncate and mangle long URLs. A
@@ -99,9 +126,13 @@ fn every_single_bit_corruption_is_detected() {
         for bit in 0..8 {
             let mut damaged = good.clone();
             damaged[byte] ^= 1 << bit;
-            assert!(
-                Envelope::from_bytes(&damaged).is_err(),
-                "corrupting bit {bit} of byte {byte} went undetected"
+            // Damage, specifically. A corrupted leading byte used to read as
+            // a version mismatch, which tells the reader to reload a page
+            // that was never behind instead of to ask for the link again.
+            assert_eq!(
+                Envelope::from_bytes(&damaged).err(),
+                Some(FragmentError::Damaged),
+                "corrupting bit {bit} of byte {byte} was not reported as damage"
             );
         }
     }
@@ -123,12 +154,33 @@ fn truncation_is_detected() {
 /// name rather than misread as the current one.
 #[test]
 fn an_unknown_format_version_is_rejected_rather_than_guessed() {
-    let mut bytes = invite().to_bytes();
-    let future = Envelope::FORMAT_VERSION + 1;
-    bytes[0] = future;
-    assert_eq!(
-        Envelope::from_bytes(&bytes),
-        Err(FragmentError::UnsupportedVersion { version: future })
+    for version in [Envelope::FORMAT_VERSION - 1, Envelope::FORMAT_VERSION + 1] {
+        assert_eq!(
+            Envelope::from_bytes(&as_written_by_version(version, &invite())),
+            Err(FragmentError::UnsupportedVersion { version }),
+            "an intact envelope from version {version} was not named as that version"
+        );
+    }
+}
+
+/// Both directions have to be distinguishable, because only one of them has
+/// anything the reader can do about it. A newer link wants the page caught up;
+/// an older one will never be readable here however many times it is opened,
+/// and the stored inbox keeps links around long enough for that to happen.
+#[test]
+fn an_older_format_is_told_apart_from_a_newer_one() {
+    let older = Envelope::from_bytes(&as_written_by_version(
+        Envelope::FORMAT_VERSION - 1,
+        &invite(),
+    ));
+    let newer = Envelope::from_bytes(&as_written_by_version(
+        Envelope::FORMAT_VERSION + 1,
+        &invite(),
+    ));
+    assert_ne!(
+        older, newer,
+        "the two directions of version mismatch are indistinguishable, so the \
+         advice given for them cannot differ"
     );
 }
 

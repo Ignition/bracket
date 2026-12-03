@@ -35,9 +35,24 @@ fn envelope_from(fragment: &str) -> Result<Envelope, JsError> {
              break long links: ask for it again, or paste it from the original \
              message.",
         ),
+        // Which way the version differs decides whether there is anything the
+        // reader can do. A newer link needs the page caught up. An older one
+        // needs no reload, because no reload will ever reach a format this
+        // build has already left behind, and saying otherwise sends someone
+        // round a loop that cannot end. Stored invites make the older case the
+        // one that actually happens: they are kept as raw links and opened
+        // whenever their owner gets round to it.
+        bracket_core::FragmentError::UnsupportedVersion { version }
+            if version > Envelope::FORMAT_VERSION =>
+        {
+            fail(
+                "this link was made by a newer version of the app. Reload the \
+                 page to pick it up, then open the link again.",
+            )
+        }
         bracket_core::FragmentError::UnsupportedVersion { .. } => fail(
-            "this link was made by a newer version of the app. Reload the page \
-             to pick it up, then open the link again.",
+            "this link was made by an older version of Bracket, which this page \
+             can no longer read. Ask for a new one.",
         ),
         _ => fail("that does not look like a Bracket link"),
     })

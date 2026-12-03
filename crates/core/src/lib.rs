@@ -20,7 +20,7 @@ pub use budget::{
 pub use comparison::{BlindedComparison, EncryptedEndpoint};
 pub use currency::Currency;
 pub use elgamal::{Ciphertext, PublicKey, SecretKey, MAX_PLAINTEXT};
-pub use fragment::{Envelope, FragmentError, Leg, RoundId};
+pub use fragment::{Envelope, FragmentError, Leg, RoundId, HEADER_LEN, TAG_LEN};
 pub use party::{Party, PartyError, MAX_NAME_BYTES};
 pub use protocol::{
     answer, read_invite, InviteView, ProtocolError, Reply, Round, StateError, STATE_VERSION,
