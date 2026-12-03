@@ -73,7 +73,10 @@ fn damaged_state_is_refused_rather_than_guessed() {
 #[test]
 fn state_from_another_version_is_named_rather_than_called_damage() {
     let mut state = Round::open(r(20, 24), me(), Currency::Gbp, &mut OsRng).to_state();
-    assert_eq!(state[0], STATE_VERSION, "the version does not lead the state");
+    assert_eq!(
+        state[0], STATE_VERSION,
+        "the version does not lead the state"
+    );
 
     state[0] = STATE_VERSION.wrapping_add(1);
     // `Round` carries a secret key and so implements neither Debug nor
@@ -89,7 +92,10 @@ fn state_from_another_version_is_named_rather_than_called_damage() {
     // The right version and the wrong shape stays a separate answer, or the
     // page would offer to migrate a corrupted blob.
     let truncated = &Round::open(r(20, 24), me(), Currency::Gbp, &mut OsRng).to_state()[..6];
-    assert_eq!(Round::from_state(truncated).err(), Some(StateError::Malformed));
+    assert_eq!(
+        Round::from_state(truncated).err(),
+        Some(StateError::Malformed)
+    );
     assert_eq!(Round::from_state(&[]).err(), Some(StateError::Malformed));
 }
 
@@ -108,7 +114,11 @@ fn the_state_layout_is_pinned_to_its_version() {
     let expected_closed = 1 + 8 + 2 + 1 + (1 + name) + 1;
 
     assert_eq!(
-        (STATE_VERSION, open.to_state().len(), open.close().to_state().len()),
+        (
+            STATE_VERSION,
+            open.to_state().len(),
+            open.close().to_state().len()
+        ),
         (1, expected_open, expected_closed),
         "the stored layout changed; bump STATE_VERSION and give the old one a reader"
     );

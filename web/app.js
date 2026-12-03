@@ -495,12 +495,33 @@ function friendTable(card, roundIndex, open) {
   card.append(table);
 }
 
+/* A question this page cannot read, shown rather than skipped.
+
+   The round is still in storage, and so is the key that reads its replies.
+   Dropping the card would leave the home screen saying nobody had been asked
+   while the figure below it counted the rounds that exist. */
+function unreadableCard(entry, error) {
+  const card = element('div', 'card closed');
+  const head = element('div', 'card-head');
+  head.append(element('h3', null, 'A question this page cannot open'));
+  const chip = element('span', 'chip');
+  chip.append(icon('⚠️'));
+  chip.append(document.createTextNode(' Unreadable'));
+  head.append(chip);
+  card.append(head);
+  card.append(element('p', 'meta', message(error)));
+  card.append(
+    element('p', 'meta', `Saved ${when(entry.opened)}. Nothing has been deleted.`),
+  );
+  return card;
+}
+
 function askedCard(entry, index) {
   let summary;
   try {
     summary = JSON.parse(roundSummary(entry.state));
-  } catch {
-    return null;
+  } catch (error) {
+    return unreadableCard(entry, error);
   }
 
   const card = element('div', summary.open ? 'card' : 'card closed');
@@ -968,9 +989,21 @@ function storedVault() {
   }
 }
 
+/* The way out of saved data this page cannot open.
+
+   Offers the stored record for copying and then for erasing. The record is
+   still ciphertext and the build that wrote it can still read it, so losing it
+   is avoidable and the copy comes first. */
+function showStuck(note) {
+  $('lock-stuck-note').textContent = note;
+  $('lock-stuck-dump').value = localStorage.getItem(VAULT_KEY) || '';
+  $('lock-stuck').hidden = false;
+}
+
 function showLock() {
   const existing = storedVault();
   const creating = existing === null;
+  $('lock-stuck').hidden = true;
 
   show('panel-lock');
   $('lock-heading').textContent = creating ? 'Choose a passphrase' : 'Unlock';
@@ -1019,6 +1052,9 @@ function showLock() {
       } catch (problem) {
         error.textContent = message(problem);
         error.hidden = false;
+        // A version the page cannot read is the one failure a passphrase
+        // cannot get past, so it is the one that needs a way out offered.
+        if (problem instanceof vault.VaultVersionError) showStuck(message(problem));
         return;
       }
     }
@@ -1082,6 +1118,25 @@ $('data-copy').addEventListener('click', async () => {
   setTimeout(() => {
     $('data-copy').textContent = 'Copy';
   }, 1600);
+});
+
+$('lock-stuck-copy').addEventListener('click', async () => {
+  const button = $('lock-stuck-copy');
+  try {
+    await navigator.clipboard.writeText($('lock-stuck-dump').value);
+    button.textContent = '✓ Copied';
+  } catch {
+    $('lock-stuck-dump').select();
+  }
+  setTimeout(() => {
+    button.textContent = 'Copy saved data';
+  }, 1600);
+});
+
+$('lock-stuck-erase').addEventListener('click', () => {
+  if (!confirm('Erase the saved data this page cannot read? This cannot be undone.')) return;
+  localStorage.removeItem(VAULT_KEY);
+  showLock();
 });
 
 $('data-clear').addEventListener('click', async () => {

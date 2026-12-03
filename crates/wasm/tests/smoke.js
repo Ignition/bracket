@@ -166,6 +166,30 @@ const closed = w.closeRound(sized.state);
 try { w.readReply(closed, reply.reply); check('a closed round cannot read a reply', false); }
 catch (e) { check('a closed round cannot read a reply', /closed/.test(e.message), e.message); }
 check('a closed round reports itself closed', JSON.parse(w.roundSummary(closed)).open === false);
+
+// A round saved by another build is still the owner's round, and the key that
+// reads its replies is still in it. The page can only say so if the boundary
+// tells it apart from a damaged blob.
+{
+  const bytes = Buffer.from(sized.state, 'base64url');
+  bytes[0] = bytes[0] + 1;
+  const fromElsewhere = bytes.toString('base64url');
+  let versionError = '';
+  try { w.roundSummary(fromElsewhere); }
+  catch (error) { versionError = String(error.message || error); }
+  check('a round from another version is refused', versionError !== '');
+  check(
+    'and is not called damage',
+    /different version/.test(versionError) && !/damaged/.test(versionError),
+    versionError,
+  );
+
+  const truncated = Buffer.from(sized.state, 'base64url').subarray(0, 6).toString('base64url');
+  let shapeError = '';
+  try { w.roundSummary(truncated); }
+  catch (error) { shapeError = String(error.message || error); }
+  check('a round of the wrong shape is called damage', /damaged/.test(shapeError), shapeError);
+}
 try { w.inviteFor(closed, 'Dave'); check('a closed round cannot issue invites', false); }
 catch (e) { check('a closed round cannot issue invites', /closed/.test(e.message), e.message); }
 
