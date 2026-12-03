@@ -1200,6 +1200,27 @@ window.addEventListener('hashchange', () => {
   enter();
 });
 
+/* Repair a page served from a cache that predates build tagging.
+
+   Every reference a deployed page makes carries a build tag, so this module is
+   always reached through a tagged URL. Arriving without one means the page
+   that loaded it was written before tagging existed and is coming from a
+   browser's own cache, where a plain reload will not shift it: the browser
+   treats its copy as fresh and sends no request. Reloading past the cache is
+   the only thing that helps, and it can only be asked for from here, by the
+   one piece of current code such a page does load.
+
+   The address marker is the one a newer link already uses, so this can fire at
+   most once. A local origin is left alone, because the files served there are
+   the repository's own and carry no tags by design. */
+function repairIfUntagged() {
+  const local = ['localhost', '127.0.0.1', '[::1]', ''].includes(location.hostname);
+  if (local || import.meta.url.includes('?v=')) return false;
+  if (new URLSearchParams(location.search).has('fresh')) return false;
+  location.replace(`${location.pathname}?fresh=1${location.hash}`);
+  return true;
+}
+
 // Fetched now, waited for later. Unlocking needs WebCrypto and local storage
 // only; the module is needed for everything past the lock, so making the lock
 // form wait for it bought nothing and delayed the first paint.
@@ -1219,4 +1240,7 @@ async function usable() {
   }
 }
 
-showLock();
+// Before anything is drawn, because the page about to be drawn may be the
+// wrong one, and a repair that happens after the paint is a flash of the
+// version the visitor was trying to leave.
+if (!repairIfUntagged()) showLock();

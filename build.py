@@ -281,13 +281,21 @@ def stamp_references(target: pathlib.Path) -> str:
     browser can hold a fresh page and a stale module at the same time. That
     mixture is the dangerous state: the page and the module disagree about a
     format and the failure surfaces as something unrelated. Tagging every
-    reference with one hash of the whole build means a cached page can only
-    ever reach the assets it was built against, so a visitor runs this version
-    or the previous one, never halves of both.
+    reference with one hash of the whole build stops a fresh page loading a
+    stale module, because a tagged URL is one the browser has never fetched
+    and so cannot answer from its cache.
+
+    It does not stop the converse. The host ignores the query, so a cached
+    page revalidating its own assets is served whatever is current, and old
+    markup can meet a new script. Everything the script binds to is therefore
+    optional, which `on` in app.js is for.
 
     The page itself cannot be tagged, since its URL is the one people have, so
     it stays cacheable for as long as the host says. That bounds how stale a
-    visitor can be; it no longer decides whether they are broken.
+    visitor can be. It also makes the tag a signal: a page that loads app.js
+    without one was written before tagging existed and is coming from a cache
+    no reload will shift, which is what `repairIfUntagged` acts on. The miss
+    check below is what keeps that signal honest.
     """
     digest = hashlib.sha256()
     for path in sorted(target.rglob("*")):
