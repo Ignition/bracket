@@ -140,18 +140,26 @@ replaces; read the output and decide which it is.
 GitHub Pages from `main`. Pages cannot set response headers, so the page
 carries its own Content-Security-Policy and referrer policy in `meta` tags.
 
-Pages caches every file for ten minutes and sends an ETag, so a deployment
-reaches a returning visitor without a hard refresh. Each file expires on its
-own timer, though, which is how a fresh page and a stale module end up
-together. `deploy --stage` therefore tags every subresource URL with one hash
-of the build: a cached page can only reach the assets it was built against, so
-a visitor runs this version or the previous one, never halves of both.
+Pages serves every file with `max-age=600`, so for ten minutes a browser
+treats its copy as fresh and sends no request at all. A deployment therefore
+does not reach a returning visitor inside that window, with or without an
+ETag, and the entry page is the one file whose URL cannot carry a build tag.
+So a visitor can be served the previous version entire, and the way out is a
+hard refresh or waiting.
 
-The page itself is the one file whose URL cannot carry that tag, so for those
-ten minutes a visitor can be served the previous version entire. If a link
-from a newer version arrives at such a page, it refetches itself past the
-cache rather than reporting that the link is bad, which it is not. It does
-that once, and a marker in the address stops it repeating.
+`deploy --stage` tags every subresource URL with one hash of the build, which
+stops a fresh page loading a stale module: the tagged URL is one the browser
+has never seen, so it has to be fetched. It does not do the converse. The
+query is ignored by the server, so a cached page revalidating its own assets
+is served whatever is current, and old markup can meet a new script. Each file
+expiring on its own timer is what makes that pairing reachable rather than
+theoretical. Anything the script binds to therefore has to be optional, which
+`on` in `web/app.js` is for, and which `check-markup.py` enforces.
+
+If a link from a newer version arrives at a stale page, the page refetches
+itself past the cache rather than reporting that the link is bad, which it is
+not. It does that once, and a marker in the address stops it repeating. That
+covers a link arriving; it does not cover an ordinary visit.
 
 ## Licence
 

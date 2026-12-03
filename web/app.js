@@ -63,6 +63,19 @@ async function flush() {
 
 const $ = (id) => document.getElementById(id);
 
+/* Bind a handler to an element that a given copy of the page may not have.
+
+   The entry page is the one file whose URL cannot carry a build tag, so a
+   browser can pair a cached page with this script: the tag stops a new page
+   reaching old assets, and nothing stops an old page reaching new ones,
+   because each file expires on its own timer. Binding directly would throw
+   while this module loads, on an element added after that page was written,
+   and the result is not a stale page but a blank one. */
+const on = (id, event, handler) => {
+  const node = $(id);
+  if (node) node.addEventListener(event, handler);
+};
+
 /* ---------- currency ---------------------------------------------------- */
 //
 // The crate decides which currencies exist, because the axis bounds have to be
@@ -1024,6 +1037,7 @@ async function migrateRounds() {
    still ciphertext and the build that wrote it can still read it, so losing it
    is avoidable and the copy comes first. */
 function showStuck(note) {
+  if (!$('lock-stuck')) return;
   $('lock-stuck-note').textContent = note;
   $('lock-stuck-dump').value = localStorage.getItem(VAULT_KEY) || '';
   $('lock-stuck').hidden = false;
@@ -1032,7 +1046,8 @@ function showStuck(note) {
 function showLock() {
   const existing = storedVault();
   const creating = existing === null;
-  $('lock-stuck').hidden = true;
+  const stuck = $('lock-stuck');
+  if (stuck) stuck.hidden = true;
 
   show('panel-lock');
   $('lock-heading').textContent = creating ? 'Choose a passphrase' : 'Unlock';
@@ -1128,22 +1143,22 @@ async function enter() {
   goHome();
 }
 
-$('start-round').addEventListener('click', renderStarter);
-$('lock-now').addEventListener('click', lock);
-$('outcome-done').addEventListener('click', () => {
+on('start-round', 'click', renderStarter);
+on('lock-now', 'click', lock);
+on('outcome-done', 'click', () => {
   const dialog = $('outcome');
   if (typeof dialog.close === 'function') dialog.close();
   else dialog.removeAttribute('open');
 });
 
-$('error-home').addEventListener('click', goHome);
+on('error-home', 'click', goHome);
 
-$('paste-go').addEventListener('click', () => {
+on('paste-go', 'click', () => {
   const text = $('paste-box').value.trim();
   if (text) handleFragment(text);
 });
 
-$('data-copy').addEventListener('click', async () => {
+on('data-copy', 'click', async () => {
   try {
     await navigator.clipboard.writeText($('data-dump').value);
     $('data-copy').textContent = '✓ Copied';
@@ -1155,7 +1170,7 @@ $('data-copy').addEventListener('click', async () => {
   }, 1600);
 });
 
-$('lock-stuck-copy').addEventListener('click', async () => {
+on('lock-stuck-copy', 'click', async () => {
   const button = $('lock-stuck-copy');
   try {
     await navigator.clipboard.writeText($('lock-stuck-dump').value);
@@ -1168,13 +1183,13 @@ $('lock-stuck-copy').addEventListener('click', async () => {
   }, 1600);
 });
 
-$('lock-stuck-erase').addEventListener('click', () => {
+on('lock-stuck-erase', 'click', () => {
   if (!confirm('Erase the saved data this page cannot read? This cannot be undone.')) return;
   localStorage.removeItem(VAULT_KEY);
   showLock();
 });
 
-$('data-clear').addEventListener('click', async () => {
+on('data-clear', 'click', async () => {
   if (!confirm('Erase everything in this browser? Answers still in flight are lost.')) return;
   localStorage.removeItem(VAULT_KEY);
   lock();

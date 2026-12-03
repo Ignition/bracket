@@ -48,6 +48,8 @@ def check(ok, label, detail=""):
 
 print("ids")
 ids_js = set(re.findall(r"\$\('([a-z0-9-]+)'\)", js))
+# `on` takes the id as a string too, so those lookups are checked alongside.
+ids_js |= set(re.findall(r"\bon\('([a-z0-9-]+)', '", js))
 ids_html = set(re.findall(r'id="([a-z0-9-]+)"', html))
 ids_runtime = set(re.findall(r"\.id = '([a-z0-9-]+)'", js))
 missing = sorted(ids_js - ids_html - ids_runtime)
@@ -115,6 +117,19 @@ check(
     offered and offered == flagged,
     "the page has a flag for every currency the crate offers",
     f"only in crate: {sorted(offered - flagged)}; only in page: {sorted(flagged - offered)}",
+)
+
+print("\nbinding")
+# A cached entry page can be paired with a newer script, because the page is
+# the one file whose URL cannot carry a build tag and each file expires on its
+# own timer. Binding straight to an element then throws while the module loads,
+# on an element the older page never had, and the visitor gets a blank screen
+# rather than a stale one. Going through `on` makes a missing element a no-op.
+direct = re.findall(r"\$\('([a-z0-9-]+)'\)\.addEventListener", js)
+check(
+    not direct,
+    "every listener is bound through `on`, so a missing element cannot throw",
+    ", ".join(sorted(set(direct))),
 )
 
 print("\nencoding")
